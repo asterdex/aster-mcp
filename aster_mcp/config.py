@@ -1,7 +1,7 @@
 """
-配置管理模块
+Configuration management module
 
-提供 API 密钥的加密存储、多账户管理。敏感信息使用 Fernet 加密存储在 ~/.config/aster-mcp/
+Provides encrypted API key storage and multi-account management. Sensitive information is stored encrypted with Fernet in ~/.config/aster-mcp/
 """
 
 import os
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class ConfigManager:
-    """Aster MCP 配置管理器"""
+    """Aster MCP configuration manager"""
 
     def __init__(self) -> None:
         self.config_dir = Path.home() / ".config" / "aster-mcp"
@@ -50,7 +50,7 @@ class ConfigManager:
                 return json.load(f)
         except (json.JSONDecodeError, IOError) as e:
             logger.error("Failed to load config: %s", e)
-            raise RuntimeError("无法加载配置文件") from e
+            raise RuntimeError("unable to load config file") from e
 
     def _save_config(self, config: Optional[Dict[str, Any]] = None) -> None:
         data = config or self._config
@@ -66,7 +66,7 @@ class ConfigManager:
             return self._cipher.decrypt(encrypted_value.encode()).decode()
         except Exception as e:
             logger.error("Decrypt failed: %s", e)
-            raise RuntimeError("解密失败") from e
+            raise RuntimeError("decryption failed") from e
 
     def add_account(
         self,
@@ -77,7 +77,7 @@ class ConfigManager:
         description: str = "",
     ) -> None:
         if account_id in self._config["accounts"]:
-            raise ValueError(f"账户 {account_id} 已存在")
+            raise ValueError(f"Account {account_id} already exists")
         self._config["accounts"][account_id] = {
             "auth_type": "hmac",
             "api_key": self.encrypt_value(api_key),
@@ -98,9 +98,9 @@ class ConfigManager:
         base_url: str = "https://fapi.asterdex.com",
         description: str = "",
     ) -> None:
-        """添加 V3 密钥签名账户（EIP-712）。user=主账户钱包，signer=API 钱包，private_key=signer 私钥"""
+        """Add a V3 key signature account (EIP-712). user = main account wallet, signer = API wallet, private_key = signer private key"""
         if account_id in self._config["accounts"]:
-            raise ValueError(f"账户 {account_id} 已存在")
+            raise ValueError(f"Account {account_id} already exists")
         self._config["accounts"][account_id] = {
             "auth_type": "eip712",
             "user": self.encrypt_value(user.strip()),
@@ -115,13 +115,13 @@ class ConfigManager:
 
     def remove_account(self, account_id: str) -> None:
         if account_id not in self._config["accounts"]:
-            raise ValueError(f"账户 {account_id} 不存在")
+            raise ValueError(f"Account {account_id} does not exist")
         del self._config["accounts"][account_id]
         self._save_config()
 
     def get_account(self, account_id: str) -> Dict[str, Any]:
         if account_id not in self._config["accounts"]:
-            raise ValueError(f"账户 {account_id} 不存在")
+            raise ValueError(f"Account {account_id} does not exist")
         acc = self._config["accounts"][account_id].copy()
         auth = acc.get("auth_type", "hmac")
         if auth == "eip712":
@@ -153,10 +153,10 @@ class ConfigManager:
         description: Optional[str] = None,
     ) -> None:
         if account_id not in self._config["accounts"]:
-            raise ValueError(f"账户 {account_id} 不存在")
+            raise ValueError(f"Account {account_id} does not exist")
         acc = self._config["accounts"][account_id]
         if acc.get("auth_type") == "eip712":
-            raise ValueError("V3 账户请使用 update_account_v3 更新")
+            raise ValueError("V3 account: use update_account_v3 to update it")
         if api_key is not None:
             acc["api_key"] = self.encrypt_value(api_key)
         if api_secret is not None:
@@ -178,10 +178,10 @@ class ConfigManager:
         description: Optional[str] = None,
     ) -> None:
         if account_id not in self._config["accounts"]:
-            raise ValueError(f"账户 {account_id} 不存在")
+            raise ValueError(f"Account {account_id} does not exist")
         acc = self._config["accounts"][account_id]
         if acc.get("auth_type") != "eip712":
-            raise ValueError("非 V3 账户请使用 update_account 更新")
+            raise ValueError("Non-V3 account: use update_account to update it")
         if user is not None:
             acc["user"] = self.encrypt_value(user.strip())
         if signer is not None:

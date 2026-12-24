@@ -1,7 +1,7 @@
 """
-Aster MCP 简化服务器
+Simplified Aster MCP server
 
-基于 FastMCP 注册工具，工具参数均显式声明（无 **kwargs），便于兼容。
+Registers tools via FastMCP; all tool parameters are declared explicitly (no **kwargs) for compatibility.
 """
 
 import logging
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class SimpleAsterMCPServer:
-    """Aster MCP 简化服务器"""
+    """Simplified Aster MCP server"""
 
     def __init__(self, port: int = 9002, host: str = "127.0.0.1") -> None:
         self.port = port
@@ -31,17 +31,17 @@ class SimpleAsterMCPServer:
 
         @self.mcp.tool
         def ping() -> Dict[str, Any]:
-            """检测 Aster 服务连通性"""
+            """Check connectivity to the Aster service"""
             return t.ping()
 
         @self.mcp.tool
         def get_ticker(symbol: str) -> Dict[str, Any]:
-            """获取 24h 行情/最新价。symbol 如 BTCUSDT 或 BTC/USDT"""
+            """Get 24h ticker / latest price. symbol e.g. BTCUSDT or BTC/USDT"""
             return t.get_ticker(symbol)
 
         @self.mcp.tool
         def get_order_book(symbol: str, limit: int = 100) -> Dict[str, Any]:
-            """获取订单簿深度"""
+            """Get order book depth"""
             return t.get_order_book(symbol, limit)
 
         @self.mcp.tool
@@ -51,42 +51,42 @@ class SimpleAsterMCPServer:
             since: Optional[int] = None,
             limit: int = 100,
         ) -> List[List]:
-            """获取 K 线。interval 如 1m, 5m, 1h, 4h, 1d"""
+            """Get klines. interval e.g. 1m, 5m, 1h, 4h, 1d"""
             return t.get_klines(symbol, interval, since, limit)
 
         @self.mcp.tool
         def get_funding_rate(symbol: Optional[str] = None) -> Any:
-            """获取资金费率/标记价。symbol 可选"""
+            """Get funding rate / mark price. symbol is optional"""
             return t.get_funding_rate(symbol)
 
         @self.mcp.tool
         def get_exchange_info(symbol: Optional[str] = None) -> Dict[str, Any]:
-            """获取交易所/合约信息"""
+            """Get exchange / contract information"""
             return t.get_exchange_info(symbol)
 
         @self.mcp.tool
         def get_balance(account_id: str) -> Dict[str, Any]:
-            """查询账户余额"""
+            """Query account balance"""
             return t.get_balance(account_id)
 
         @self.mcp.tool
         def get_positions(account_id: str, symbol: Optional[str] = None) -> List[Dict[str, Any]]:
-            """查询持仓。symbol 可选过滤"""
+            """Query positions. symbol optionally filters the result"""
             return t.get_positions(account_id, symbol)
 
         @self.mcp.tool
         def get_account_info(account_id: str) -> Dict[str, Any]:
-            """查询账户信息（含持仓摘要）"""
+            """Query account information (including position summary)"""
             return t.get_account_info(account_id)
 
         @self.mcp.tool
         def get_account_v4(account_id: str) -> Dict[str, Any]:
-            """期货账户信息 V4（更完整，含 assets、positions）"""
+            """Futures account information V4 (more complete, includes assets and positions)"""
             return t.get_account_v4(account_id)
 
         @self.mcp.tool
         def get_funding_info(symbol: Optional[str] = None) -> Any:
-            """查询资金费率配置。symbol 可选"""
+            """Query funding rate configuration. symbol is optional"""
             return t.get_funding_info(symbol)
 
         @self.mcp.tool
@@ -98,17 +98,17 @@ class SimpleAsterMCPServer:
             start_time: Optional[int] = None,
             end_time: Optional[int] = None,
         ) -> Any:
-            """期货账户损益资金流水。incomeType: TRANSFER, REALIZED_PNL, FUNDING_FEE, COMMISSION 等"""
+            """Futures account income / PnL flow. incomeType: TRANSFER, REALIZED_PNL, FUNDING_FEE, COMMISSION, etc."""
             return t.get_income(account_id, symbol, income_type, limit, start_time, end_time)
 
         @self.mcp.tool
         def get_commission_rate(account_id: str, symbol: str) -> Dict[str, Any]:
-            """期货用户手续费率"""
+            """Futures user commission rate"""
             return t.get_commission_rate(account_id, symbol)
 
         @self.mcp.tool
         def get_leverage_bracket(account_id: str, symbol: Optional[str] = None) -> Any:
-            """期货杠杆分层标准"""
+            """Futures leverage bracket"""
             return t.get_leverage_bracket(account_id, symbol)
 
         @self.mcp.tool
@@ -123,7 +123,7 @@ class SimpleAsterMCPServer:
             time_in_force: str = "GTC",
             reduce_only: bool = False,
         ) -> Dict[str, Any]:
-            """下单。order_type: LIMIT, MARKET, STOP, STOP_MARKET 等"""
+            """Place an order. order_type: LIMIT, MARKET, STOP, STOP_MARKET, etc."""
             return t.create_order(
                 account_id, symbol, side, order_type, quantity,
                 price, stop_price, time_in_force, reduce_only,
@@ -136,12 +136,12 @@ class SimpleAsterMCPServer:
             order_id: Optional[int] = None,
             orig_client_order_id: Optional[str] = None,
         ) -> Dict[str, Any]:
-            """撤销订单。order_id 与 orig_client_order_id 二选一"""
+            """Cancel an order. Provide either order_id or orig_client_order_id, not both"""
             return t.cancel_order(account_id, symbol, order_id, orig_client_order_id)
 
         @self.mcp.tool
         def cancel_all_orders(account_id: str, symbol: str) -> Dict[str, Any]:
-            """撤销某合约全部挂单"""
+            """Cancel all open orders for a symbol"""
             return t.cancel_all_orders(account_id, symbol)
 
         @self.mcp.tool
@@ -151,12 +151,12 @@ class SimpleAsterMCPServer:
             order_id: Optional[int] = None,
             orig_client_order_id: Optional[str] = None,
         ) -> Dict[str, Any]:
-            """查询单笔订单"""
+            """Query a single order"""
             return t.get_order(account_id, symbol, order_id, orig_client_order_id)
 
         @self.mcp.tool
         def get_open_orders(account_id: str, symbol: Optional[str] = None) -> List[Dict[str, Any]]:
-            """当前挂单"""
+            """Current open orders"""
             return t.get_open_orders(account_id, symbol)
 
         @self.mcp.tool
@@ -167,7 +167,7 @@ class SimpleAsterMCPServer:
             start_time: Optional[int] = None,
             end_time: Optional[int] = None,
         ) -> List[Dict[str, Any]]:
-            """历史订单"""
+            """Order history"""
             return t.get_all_orders(account_id, symbol, limit, start_time, end_time)
 
         @self.mcp.tool
@@ -178,17 +178,17 @@ class SimpleAsterMCPServer:
             start_time: Optional[int] = None,
             end_time: Optional[int] = None,
         ) -> List[Dict[str, Any]]:
-            """成交记录"""
+            """Trade history"""
             return t.get_my_trades(account_id, symbol, limit, start_time, end_time)
 
         @self.mcp.tool
         def set_leverage(account_id: str, symbol: str, leverage: int) -> Dict[str, Any]:
-            """设置杠杆倍数"""
+            """Set the leverage multiplier"""
             return t.set_leverage(account_id, symbol, leverage)
 
         @self.mcp.tool
         def set_margin_mode(account_id: str, symbol: str, margin_mode: str) -> Dict[str, Any]:
-            """设置保证金模式：ISOLATED 或 CROSSED"""
+            """Set the margin mode: ISOLATED or CROSSED"""
             return t.set_margin_mode(account_id, symbol, margin_mode)
 
         @self.mcp.tool
@@ -198,28 +198,28 @@ class SimpleAsterMCPServer:
             amount: float,
             transfer_type: int,
         ) -> Dict[str, Any]:
-            """期货账户划转。transfer_type: 1=现货→期货, 2=期货→现货"""
+            """Futures account transfer. transfer_type: 1=spot->futures, 2=futures->spot"""
             return t.transfer_funds(account_id, asset, amount, transfer_type)
 
-        # ---------- 现货 (Spot) ----------
+        # ---------- Spot ----------
         @self.mcp.tool
         def get_spot_account(account_id: str) -> Dict[str, Any]:
-            """现货账户信息（含 balances: free/locked）"""
+            """Spot account information (including balances: free/locked)"""
             return t.get_spot_account(account_id)
 
         @self.mcp.tool
         def get_spot_ticker(symbol: str) -> Dict[str, Any]:
-            """现货 24h 行情"""
+            """Spot 24h ticker"""
             return t.get_spot_ticker(symbol)
 
         @self.mcp.tool
         def get_spot_price(symbol: Optional[str] = None) -> Any:
-            """现货最新价格"""
+            """Spot latest price"""
             return t.get_spot_price(symbol)
 
         @self.mcp.tool
         def get_spot_order_book(symbol: str, limit: int = 100) -> Dict[str, Any]:
-            """现货订单簿"""
+            """Spot order book"""
             return t.get_spot_order_book(symbol, limit)
 
         @self.mcp.tool
@@ -229,12 +229,12 @@ class SimpleAsterMCPServer:
             since: Optional[int] = None,
             limit: int = 100,
         ) -> List[List]:
-            """现货 K 线"""
+            """Spot klines"""
             return t.get_spot_klines(symbol, interval, since, limit)
 
         @self.mcp.tool
         def get_spot_exchange_info(symbol: Optional[str] = None) -> Dict[str, Any]:
-            """现货交易规则"""
+            """Spot trading rules"""
             return t.get_spot_exchange_info(symbol)
 
         @self.mcp.tool
@@ -249,7 +249,7 @@ class SimpleAsterMCPServer:
             stop_price: Optional[float] = None,
             time_in_force: str = "GTC",
         ) -> Dict[str, Any]:
-            """现货下单。MARKET 买可用 quote_order_qty，否则用 quantity"""
+            """Place a spot order. MARKET buys may use quote_order_qty, otherwise use quantity"""
             return t.create_spot_order(
                 account_id, symbol, side, order_type,
                 quantity, quote_order_qty, price, stop_price, time_in_force,
@@ -262,12 +262,12 @@ class SimpleAsterMCPServer:
             order_id: Optional[int] = None,
             orig_client_order_id: Optional[str] = None,
         ) -> Dict[str, Any]:
-            """现货撤单"""
+            """Cancel a spot order"""
             return t.cancel_spot_order(account_id, symbol, order_id, orig_client_order_id)
 
         @self.mcp.tool
         def cancel_spot_all_orders(account_id: str, symbol: str) -> Dict[str, Any]:
-            """现货撤销某交易对全部挂单"""
+            """Cancel all open spot orders for a symbol"""
             return t.cancel_spot_all_orders(account_id, symbol)
 
         @self.mcp.tool
@@ -277,7 +277,7 @@ class SimpleAsterMCPServer:
             order_id: Optional[int] = None,
             orig_client_order_id: Optional[str] = None,
         ) -> Dict[str, Any]:
-            """现货查询单笔订单"""
+            """Query a single spot order"""
             return t.get_spot_order(account_id, symbol, order_id, orig_client_order_id)
 
         @self.mcp.tool
@@ -285,7 +285,7 @@ class SimpleAsterMCPServer:
             account_id: str,
             symbol: Optional[str] = None,
         ) -> List[Dict[str, Any]]:
-            """现货当前挂单"""
+            """Current spot open orders"""
             return t.get_spot_open_orders(account_id, symbol)
 
         @self.mcp.tool
@@ -296,7 +296,7 @@ class SimpleAsterMCPServer:
             start_time: Optional[int] = None,
             end_time: Optional[int] = None,
         ) -> List[Dict[str, Any]]:
-            """现货历史订单"""
+            """Spot order history"""
             return t.get_spot_all_orders(account_id, symbol, limit, start_time, end_time)
 
         @self.mcp.tool
@@ -307,7 +307,7 @@ class SimpleAsterMCPServer:
             start_time: Optional[int] = None,
             end_time: Optional[int] = None,
         ) -> List[Dict[str, Any]]:
-            """现货成交记录"""
+            """Spot trade history"""
             return t.get_spot_my_trades(account_id, symbol, limit, start_time, end_time)
 
         @self.mcp.tool
@@ -319,14 +319,14 @@ class SimpleAsterMCPServer:
             start_time: Optional[int] = None,
             end_time: Optional[int] = None,
         ) -> Any:
-            """现货交易流水。type: TRADE_TARGET, TRANSFER_SPOT_TO_FUTURE 等"""
+            """Spot transaction history. type: TRADE_TARGET, TRANSFER_SPOT_TO_FUTURE, etc."""
             return t.get_spot_transaction_history(
                 account_id, asset, type, limit, start_time, end_time
             )
 
         @self.mcp.tool
         def get_spot_commission_rate(account_id: str, symbol: str) -> Dict[str, Any]:
-            """现货 Symbol 手续费率"""
+            """Spot commission rate for a symbol"""
             return t.get_spot_commission_rate(account_id, symbol)
 
         @self.mcp.tool
@@ -337,12 +337,12 @@ class SimpleAsterMCPServer:
             kind_type: str,
             client_tran_id: Optional[str] = None,
         ) -> Dict[str, Any]:
-            """现货与期货划转。kindType: SPOT_FUTURE(现货→期货), FUTURE_SPOT(期货→现货)"""
+            """Transfer between spot and futures. kindType: SPOT_FUTURE (spot to futures), FUTURE_SPOT (futures to spot)"""
             return t.transfer_spot_futures(account_id, asset, amount, kind_type, client_tran_id)
 
         @self.mcp.tool
         def get_server_info() -> Dict[str, Any]:
-            """MCP 服务信息、已配置账户数、工具列表"""
+            """MCP service info, configured account count, tool list"""
             accounts = self.config_manager.list_accounts()
             return {
                 "server_name": "aster-mcp",
@@ -354,7 +354,7 @@ class SimpleAsterMCPServer:
             }
 
     def run(self, transport: str = "stdio") -> None:
-        """运行 MCP 服务器。transport: sse(HTTP+SSE, 独立运行) 或 stdio(供 Cursor 子进程)"""
+        """Run the MCP server. transport: sse (HTTP+SSE, standalone) or stdio (for a Cursor subprocess)"""
         if transport in ("sse", "http", "streamable-http"):
             logger.info("Starting Aster MCP Server on %s:%s (transport=%s)", self.host, self.port, transport)
             self.mcp.run(transport=transport, host=self.host, port=self.port)

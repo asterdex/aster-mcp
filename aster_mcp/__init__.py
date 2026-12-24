@@ -1,7 +1,8 @@
 """
-Aster MCP Server - Aster 期货 + 现货 MCP 服务
+Aster MCP Server - Aster futures + spot MCP service
 
-基于 Aster FAPI（期货）与 SAPI（现货）能力，为 AI Agent 提供行情、交易、账户等 MCP 工具。
+Built on Aster FAPI (futures) and SAPI (spot) capabilities, providing MCP tools
+such as market data, trading, and account access for AI agents.
 """
 
 __version__ = "0.1.0"

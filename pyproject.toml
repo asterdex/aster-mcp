@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aster-mcp"
 version = "0.1.0"
-description = "Aster 期货 + 现货 MCP 服务 - 为 AI Agent 提供行情、交易、账户等工具"
+description = "Aster futures + spot MCP service - market data, trading and account tools for AI agents"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

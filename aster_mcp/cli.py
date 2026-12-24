@@ -1,7 +1,7 @@
 """
 Aster MCP CLI
 
-命令：config, list, start, stop, status, test, backup
+Commands: config, list, start, stop, status, test, backup
 """
 
 import os
@@ -30,44 +30,44 @@ logger = logging.getLogger(__name__)
 
 @click.group()
 @click.version_option(version=__version__)
-@click.option("--verbose", "-v", is_flag=True, help="启用详细日志")
+@click.option("--verbose", "-v", is_flag=True, help="Enable verbose logging")
 def cli(verbose: bool) -> None:
-    """Aster MCP Server - Aster 期货 MCP 服务"""
+    """Aster MCP Server - Aster futures MCP service"""
     if verbose:
         logging.getLogger().setLevel(logging.DEBUG)
 
 
 @cli.command()
-@click.option("--account-id", help="指定账户 ID")
+@click.option("--account-id", help="Account ID to configure")
 @click.option("--auth-type", type=click.Choice(["hmac", "v3"]), default="hmac",
-              help="鉴权方式: hmac (API Key/Secret) 或 v3 (EIP-712 密钥签名)")
+              help="Auth method: hmac (API Key/Secret) or v3 (EIP-712 key signature)")
 def config(account_id: Optional[str], auth_type: str) -> None:
-    """配置 API 密钥和账户。v3 使用 user/signer/private_key 对接专业 API"""
+    """Configure API keys and accounts. v3 uses user/signer/private_key for the pro API"""
     try:
         cm = ConfigManager()
         if account_id:
             accounts = cm.list_accounts()
-            if account_id in accounts and not click.confirm(f"账户 {account_id} 已存在，是否覆盖？"):
+            if account_id in accounts and not click.confirm(f"Account {account_id} already exists. Overwrite?"):
                 return
             base_url = click.prompt("Base URL", default="https://fapi.asterdex.com", show_default=True)
-            description = click.prompt("账户描述 (可选)", default="", show_default=False)
+            description = click.prompt("Account description (optional)", default="", show_default=False)
 
             if auth_type == "v3":
-                user = click.prompt("User (主账户钱包地址)", hide_input=False)
-                signer = click.prompt("Signer (API 钱包地址)", hide_input=False)
-                private_key = click.prompt("Private Key (signer 私钥)", hide_input=True)
+                user = click.prompt("User (main account wallet address)", hide_input=False)
+                signer = click.prompt("Signer (API wallet address)", hide_input=False)
+                private_key = click.prompt("Private Key (signer private key)", hide_input=True)
                 if account_id in accounts:
                     if cm._config["accounts"][account_id].get("auth_type") == "eip712":
                         cm.update_account_v3(account_id, user=user, signer=signer, private_key=private_key,
                                             base_url=base_url, description=description)
-                        click.echo(f"✓ V3 账户 {account_id} 已更新")
+                        click.echo(f"✓ V3 account {account_id} updated")
                     else:
                         cm.remove_account(account_id)
                         cm.add_account_v3(account_id, user, signer, private_key, base_url=base_url, description=description)
-                        click.echo(f"✓ 已切换为 V3 账户 {account_id}")
+                        click.echo(f"✓ Switched to V3 account {account_id}")
                 else:
                     cm.add_account_v3(account_id, user, signer, private_key, base_url=base_url, description=description)
-                    click.echo(f"✓ V3 账户 {account_id} 已添加")
+                    click.echo(f"✓ V3 account {account_id} added")
             else:
                 api_key = click.prompt("API Key", hide_input=False)
                 api_secret = click.prompt("API Secret", hide_input=True)
@@ -75,36 +75,36 @@ def config(account_id: Optional[str], auth_type: str) -> None:
                     if cm._config["accounts"][account_id].get("auth_type") == "eip712":
                         cm.remove_account(account_id)
                         cm.add_account(account_id, api_key, api_secret, base_url=base_url, description=description)
-                        click.echo(f"✓ 已切换为 HMAC 账户 {account_id}")
+                        click.echo(f"✓ Switched to HMAC account {account_id}")
                     else:
                         cm.update_account(account_id, api_key=api_key, api_secret=api_secret, base_url=base_url, description=description)
-                        click.echo(f"✓ 账户 {account_id} 已更新")
+                        click.echo(f"✓ Account {account_id} updated")
                 else:
                     cm.add_account(account_id, api_key, api_secret, base_url=base_url, description=description)
-                    click.echo(f"✓ 账户 {account_id} 已添加")
-            if click.confirm("是否测试连接？", default=True):
+                    click.echo(f"✓ Account {account_id} added")
+            if click.confirm("Test the connection?", default=True):
                 _test_connection(account_id)
         else:
             _interactive_setup(cm)
     except Exception as e:
-        click.echo(f"配置失败: {e}", err=True)
+        click.echo(f"Configuration failed: {e}", err=True)
         sys.exit(1)
 
 
 def _interactive_setup(cm: ConfigManager) -> None:
-    click.echo("=== Aster MCP 配置向导 ===\n")
-    auth_choice = click.prompt("鉴权方式", type=click.Choice(["hmac", "v3"]), default="hmac")
+    click.echo("=== Aster MCP configuration wizard ===\n")
+    auth_choice = click.prompt("Auth method", type=click.Choice(["hmac", "v3"]), default="hmac")
     while True:
-        account_id = click.prompt("账户 ID (例如 main)", default="main").strip() or "main"
-        if account_id in cm.list_accounts() and not click.confirm(f"账户 {account_id} 已存在，是否覆盖？"):
+        account_id = click.prompt("Account ID (e.g. main)", default="main").strip() or "main"
+        if account_id in cm.list_accounts() and not click.confirm(f"Account {account_id} already exists. Overwrite?"):
             continue
         base_url = click.prompt("Base URL", default="https://fapi.asterdex.com")
-        description = click.prompt("账户描述 (可选)", default="")
+        description = click.prompt("Account description (optional)", default="")
         try:
             if auth_choice == "v3":
-                user = click.prompt("User (主账户钱包地址)")
-                signer = click.prompt("Signer (API 钱包地址)")
-                private_key = click.prompt("Private Key (signer 私钥)", hide_input=True)
+                user = click.prompt("User (main account wallet address)")
+                signer = click.prompt("Signer (API wallet address)")
+                private_key = click.prompt("Private Key (signer private key)", hide_input=True)
                 if account_id in cm._config["accounts"]:
                     if cm._config["accounts"][account_id].get("auth_type") == "eip712":
                         cm.update_account_v3(account_id, user=user, signer=signer, private_key=private_key,
@@ -114,7 +114,7 @@ def _interactive_setup(cm: ConfigManager) -> None:
                         cm.add_account_v3(account_id, user, signer, private_key, base_url=base_url, description=description)
                 else:
                     cm.add_account_v3(account_id, user, signer, private_key, base_url=base_url, description=description)
-                click.echo(f"✓ V3 账户 {account_id} 配置成功")
+                click.echo(f"✓ V3 account {account_id} configured")
             else:
                 api_key = click.prompt("API Key")
                 api_secret = click.prompt("API Secret", hide_input=True)
@@ -126,31 +126,31 @@ def _interactive_setup(cm: ConfigManager) -> None:
                         cm.update_account(account_id, api_key=api_key, api_secret=api_secret, base_url=base_url, description=description)
                 else:
                     cm.add_account(account_id, api_key, api_secret, base_url=base_url, description=description)
-                click.echo(f"✓ 账户 {account_id} 配置成功")
+                click.echo(f"✓ Account {account_id} configured")
         except Exception as e:
-            click.echo(f"✗ 失败: {e}")
+            click.echo(f"✗ Failed: {e}")
             continue
-        if not click.confirm("是否继续添加账户？", default=False):
+        if not click.confirm("Add another account?", default=False):
             break
-    click.echo(f"\n配置已保存: {cm.get_config_path()}")
+    click.echo(f"\nConfiguration saved: {cm.get_config_path()}")
 
 
 @cli.command()
-@click.option("--port", default=9002, help="服务端口", type=int)
-@click.option("--host", default="127.0.0.1", help="服务地址")
-@click.option("--daemon", "-d", is_flag=True, help="后台运行")
+@click.option("--port", default=9002, help="Service port", type=int)
+@click.option("--host", default="127.0.0.1", help="Service host")
+@click.option("--daemon", "-d", is_flag=True, help="Run in the background")
 def start(port: int, host: str, daemon: bool) -> None:
-    """启动 MCP 服务"""
+    """Start the MCP service"""
     try:
         if _is_server_running(port):
-            click.echo(f"MCP 服务已在端口 {port} 上运行")
+            click.echo(f"MCP service already running on port {port}")
             return
         cm = ConfigManager()
         accounts = cm.list_accounts()
         if not accounts:
-            click.echo("未配置任何账户，请先运行: aster-mcp config", err=True)
+            click.echo("No accounts configured. Run first: aster-mcp config", err=True)
             sys.exit(1)
-        click.echo(f"启动 Aster MCP 服务... {host}:{port}")
+        click.echo(f"Starting Aster MCP service... {host}:{port}")
         if daemon:
             _start_daemon(host, port)
         else:
@@ -162,23 +162,23 @@ def start(port: int, host: str, daemon: bool) -> None:
                 pass
             server.run(transport="sse")
     except Exception as e:
-        click.echo(f"启动失败: {e}", err=True)
+        click.echo(f"Failed to start: {e}", err=True)
         sys.exit(1)
 
 
 @cli.command()
 @click.option("--port", default=9002, type=int)
 def stop(port: int) -> None:
-    """停止 MCP 服务"""
+    """Stop the MCP service"""
     pid_file = Path.home() / ".config" / "aster-mcp" / f"mcp_{port}.pid"
     if not pid_file.exists():
-        click.echo(f"端口 {port} 上没有运行的 MCP 服务")
+        click.echo(f"No MCP service running on port {port}")
         return
     try:
         with open(pid_file) as f:
             pid = int(f.read().strip())
     except (IOError, ValueError):
-        click.echo("无效的 PID 文件")
+        click.echo("Invalid PID file")
         pid_file.unlink(missing_ok=True)
         return
     try:
@@ -192,12 +192,12 @@ def stop(port: int) -> None:
         else:
             os.kill(pid, signal.SIGKILL)
         pid_file.unlink(missing_ok=True)
-        click.echo("MCP 服务已停止")
+        click.echo("MCP service stopped")
     except ProcessLookupError:
         pid_file.unlink(missing_ok=True)
-        click.echo("进程已退出，已清理 PID 文件")
+        click.echo("Process already exited; cleaned up PID file")
     except Exception as e:
-        click.echo(f"停止失败: {e}", err=True)
+        click.echo(f"Failed to stop: {e}", err=True)
         sys.exit(1)
 
 
@@ -205,7 +205,7 @@ def stop(port: int) -> None:
 @click.option("--port", default=9002, type=int)
 @click.option("--json-output", is_flag=True)
 def status(port: int, json_output: bool) -> None:
-    """查看服务状态"""
+    """Show service status"""
     try:
         cm = ConfigManager()
         info = {
@@ -219,27 +219,27 @@ def status(port: int, json_output: bool) -> None:
         if json_output:
             click.echo(json.dumps(info, indent=2, ensure_ascii=False))
         else:
-            click.echo("=== Aster MCP 服务状态 ===")
-            click.echo(f"版本: {info['version']}")
-            click.echo(f"端口: {info['port']}")
-            click.echo(f"状态: {'运行中' if info['running'] else '已停止'}")
-            click.echo(f"配置: {info['config_path']}")
+            click.echo("=== Aster MCP service status ===")
+            click.echo(f"Version: {info['version']}")
+            click.echo(f"Port: {info['port']}")
+            click.echo(f"Status: {'running' if info['running'] else 'stopped'}")
+            click.echo(f"Config: {info['config_path']}")
             for aid, a in info["accounts"].items():
                 click.echo(f"  {'✓' if a['valid'] else '✗'} {aid} - {a['description']}")
     except Exception as e:
-        click.echo(f"获取状态失败: {e}", err=True)
+        click.echo(f"Failed to read status: {e}", err=True)
         sys.exit(1)
 
 
 @cli.command()
 @click.option("--json-output", is_flag=True)
 def list(json_output: bool) -> None:
-    """列出已配置账户"""
+    """List configured accounts"""
     try:
         cm = ConfigManager()
         accounts = cm.list_accounts()
         if not accounts:
-            click.echo("未配置任何账户。使用 aster-mcp config 添加。")
+            click.echo("No accounts configured. Add one with: aster-mcp config")
             return
         if json_output:
             click.echo(json.dumps(accounts, indent=2, ensure_ascii=False))
@@ -248,14 +248,14 @@ def list(json_output: bool) -> None:
                 auth = a.get("auth_type", "hmac")
                 click.echo(f"  • {aid}  [{auth}]  {a.get('description', '')}  ({a.get('base_url', '')})")
     except Exception as e:
-        click.echo(f"列出失败: {e}", err=True)
+        click.echo(f"Failed to list: {e}", err=True)
         sys.exit(1)
 
 
 @cli.command()
 @click.argument("account_id")
 def test(account_id: str) -> None:
-    """测试账户连接"""
+    """Test the account connection"""
     _test_connection(account_id)
 
 
@@ -269,23 +269,23 @@ def _test_connection(account_id: str) -> None:
         else:
             c = AsterClient(acc["api_key"], acc["api_secret"], base)
         t = c.get_server_time()
-        click.echo("✓ 连接成功")
-        click.echo(f"  服务器时间: {t}")
+        click.echo("✓ Connection successful")
+        click.echo(f"  Server time: {t}")
     except Exception as e:
-        click.echo(f"✗ 连接失败: {e}", err=True)
+        click.echo(f"✗ Connection failed: {e}", err=True)
         sys.exit(1)
 
 
 @cli.command()
-@click.option("--backup-path", help="备份文件路径")
+@click.option("--backup-path", help="Backup file path")
 def backup(backup_path: Optional[str]) -> None:
-    """备份配置文件（不包含 .key）"""
+    """Back up the configuration file (excludes the .key file)"""
     try:
         cm = ConfigManager()
         path = cm.backup_config(backup_path)
-        click.echo(f"配置已备份到: {path}")
+        click.echo(f"Configuration backed up to: {path}")
     except Exception as e:
-        click.echo(f"备份失败: {e}", err=True)
+        click.echo(f"Backup failed: {e}", err=True)
         sys.exit(1)
 
 
@@ -310,9 +310,9 @@ def _start_daemon(host: str, port: int) -> None:
     pid_file.write_text(str(proc.pid))
     time.sleep(2)
     if _is_server_running(port):
-        click.echo(f"MCP 服务已在后台启动 (PID: {proc.pid})")
+        click.echo(f"MCP service started in background (PID: {proc.pid})")
     else:
-        click.echo("服务启动失败", err=True)
+        click.echo("Service failed to start", err=True)
         pid_file.unlink(missing_ok=True)
         sys.exit(1)
 

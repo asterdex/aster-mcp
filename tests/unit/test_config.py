@@ -1,4 +1,4 @@
-"""单元测试：ConfigManager"""
+"""Unit tests: ConfigManager"""
 import pytest
 from aster_mcp.config import ConfigManager
 

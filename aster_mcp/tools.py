@@ -1,8 +1,8 @@
 """
-Aster MCP 工具实现
+Aster MCP tool implementation
 
-封装 Aster FAPI（期货）与 SAPI（现货）调用，供 MCP 服务器注册为工具。
-符号统一：接受 BTCUSDT 或 BTC/USDT，内部转为 BTCUSDT。
+Wraps Aster FAPI (futures) and SAPI (spot) calls for registration as MCP tools.
+Symbol handling: accepts BTCUSDT or BTC/USDT, normalizes to BTCUSDT internally.
 """
 
 import logging
@@ -22,7 +22,7 @@ def _norm_symbol(symbol: str) -> str:
 
 
 class AsterMCPTools:
-    """Aster MCP 工具集合"""
+    """Aster MCP tool collection"""
 
     def __init__(self, config_manager: ConfigManager) -> None:
         self.config_manager = config_manager
@@ -31,7 +31,7 @@ class AsterMCPTools:
         self._spot_client_cache: Dict[str, AsterSpotClient] = {}
 
     def _get_client(self, account_id: str):
-        """返回期货客户端，根据 auth_type 自动选择 HMAC 或 V3 EIP-712"""
+        """Return the futures client, selecting HMAC or V3 EIP-712 automatically based on auth_type"""
         acc = self.config_manager.get_account(account_id)
         auth = acc.get("auth_type", "hmac")
         base_url = acc.get("base_url", "https://fapi.asterdex.com")
@@ -59,7 +59,7 @@ class AsterMCPTools:
             acc = self.config_manager.get_account(account_id)
             if acc.get("auth_type") == "eip712":
                 raise ValueError(
-                    f"账户 {account_id} 为 V3 密钥签名，现货接口需 HMAC 账户。请使用 HMAC 账户或单独配置现货 API。"
+                    f"Account {account_id} is a V3 key-signature account; spot endpoints require an HMAC account. Use an HMAC account, or configure a separate spot API account."
                 )
             base = acc.get("base_url", "https://fapi.asterdex.com")
             spot_base = _spot_base_url(base)
@@ -75,9 +75,9 @@ class AsterMCPTools:
         self._v3_client_cache.clear()
         self._spot_client_cache.clear()
 
-    # ---------- 市场数据 ----------
+    # ---------- Market data ----------
     def ping(self) -> Dict[str, Any]:
-        """无需账户，用默认 base_url 测连通性"""
+        """No account required; tests connectivity using the default base_url"""
         base = "https://fapi.asterdex.com"
         accounts = self.config_manager.list_accounts()
         if accounts:
@@ -119,7 +119,7 @@ class AsterMCPTools:
         c = AsterClient("", "", "https://fapi.asterdex.com")
         return c.get_exchange_info(s)
 
-    # ---------- 账户与持仓 ----------
+    # ---------- Account and positions ----------
     def get_balance(self, account_id: str) -> Dict[str, Any]:
         return self._get_client(account_id).get_account_balance()
 
@@ -133,11 +133,11 @@ class AsterMCPTools:
         return self._get_client(account_id).get_account_info()
 
     def get_account_v4(self, account_id: str) -> Dict[str, Any]:
-        """账户信息 V4（更完整，含 assets、positions）"""
+        """Account information V4 (more complete, includes assets and positions)"""
         return self._get_client(account_id).get_account_v4()
 
     def get_funding_info(self, symbol: Optional[str] = None) -> Any:
-        """查询资金费率配置（无需 account_id）"""
+        """Query funding rate configuration (no account_id required)"""
         s = _norm_symbol(symbol) if symbol else None
         c = AsterClient("", "", "https://fapi.asterdex.com")
         return c.get_funding_info(s)
@@ -151,7 +151,7 @@ class AsterMCPTools:
         start_time: Optional[int] = None,
         end_time: Optional[int] = None,
     ) -> Any:
-        """获取账户损益资金流水"""
+        """Get the account income / PnL flow"""
         s = _norm_symbol(symbol) if symbol else None
         return self._get_client(account_id).get_income(
             symbol=s,
@@ -162,7 +162,7 @@ class AsterMCPTools:
         )
 
     def get_commission_rate(self, account_id: str, symbol: str) -> Dict[str, Any]:
-        """期货用户手续费率"""
+        """Futures user commission rate"""
         s = _norm_symbol(symbol)
         return self._get_client(account_id).get_commission_rate(s)
 
@@ -171,11 +171,11 @@ class AsterMCPTools:
         account_id: str,
         symbol: Optional[str] = None,
     ) -> Any:
-        """杠杆分层标准"""
+        """Leverage bracket"""
         s = _norm_symbol(symbol) if symbol else None
         return self._get_client(account_id).get_leverage_bracket(s)
 
-    # ---------- 订单 ----------
+    # ---------- Orders ----------
     def create_order(
         self,
         account_id: str,
@@ -252,7 +252,7 @@ class AsterMCPTools:
         data = self._get_client(account_id).get_user_trades(s, limit=limit, start_time=start_time, end_time=end_time)
         return data if isinstance(data, list) else [data]
 
-    # ---------- 杠杆与划转 ----------
+    # ---------- Leverage and transfer ----------
     def set_leverage(self, account_id: str, symbol: str, leverage: int) -> Dict[str, Any]:
         s = _norm_symbol(symbol)
         return self._get_client(account_id).change_leverage(s, leverage)
@@ -268,32 +268,32 @@ class AsterMCPTools:
         amount: float,
         transfer_type: int,
     ) -> Dict[str, Any]:
-        """transfer_type: 1=现货→期货, 2=期货→现货。V3 账户使用 kindType 自动映射"""
+        """transfer_type: 1=spot->futures, 2=futures->spot. V3 accounts map this automatically via kindType"""
         client = self._get_client(account_id)
         if isinstance(client, AsterClientV3):
             kind = "SPOT_FUTURE" if transfer_type == 1 else "FUTURE_SPOT"
             return client.asset_transfer(asset, amount, kind, str(uuid.uuid4()))
         return client.asset_transfer(asset, amount, transfer_type)
 
-    # ---------- 现货 (Spot) ----------
+    # ---------- Spot ----------
     def get_spot_account(self, account_id: str) -> Dict[str, Any]:
-        """现货账户信息（含 balances: free/locked）"""
+        """Spot account information (includes balances: free/locked)"""
         return self._get_spot_client(account_id).get_account()
 
     def get_spot_ticker(self, symbol: str) -> Dict[str, Any]:
-        """现货 24h 行情（无需 account_id）"""
+        """Spot 24h ticker (no account_id required)"""
         s = _norm_symbol(symbol)
         c = AsterSpotClient("", "", "https://sapi.asterdex.com")
         return c.get_24hr_ticker(s)
 
     def get_spot_price(self, symbol: Optional[str] = None) -> Any:
-        """现货最新价格（无需 account_id）"""
+        """Spot latest price (no account_id required)"""
         s = _norm_symbol(symbol) if symbol else None
         c = AsterSpotClient("", "", "https://sapi.asterdex.com")
         return c.get_symbol_price(s)
 
     def get_spot_order_book(self, symbol: str, limit: int = 100) -> Dict[str, Any]:
-        """现货订单簿（无需 account_id）"""
+        """Spot order book (no account_id required)"""
         s = _norm_symbol(symbol)
         c = AsterSpotClient("", "", "https://sapi.asterdex.com")
         return c.get_order_book(s, limit=limit)
@@ -305,13 +305,13 @@ class AsterMCPTools:
         since: Optional[int] = None,
         limit: int = 100,
     ) -> List[List]:
-        """现货 K 线（无需 account_id）"""
+        """Spot klines (no account_id required)"""
         s = _norm_symbol(symbol)
         c = AsterSpotClient("", "", "https://sapi.asterdex.com")
         return c.get_klines(s, interval, start_time=since, limit=limit)
 
     def get_spot_exchange_info(self, symbol: Optional[str] = None) -> Dict[str, Any]:
-        """现货交易规则（无需 account_id）"""
+        """Spot trading rules (no account_id required)"""
         s = _norm_symbol(symbol) if symbol else None
         c = AsterSpotClient("", "", "https://sapi.asterdex.com")
         return c.get_exchange_info(s)
@@ -328,7 +328,7 @@ class AsterMCPTools:
         stop_price: Optional[float] = None,
         time_in_force: str = "GTC",
     ) -> Dict[str, Any]:
-        """现货下单。MARKET 买可用 quoteOrderQty，否则用 quantity"""
+        """Place a spot order. MARKET buys may use quoteOrderQty; otherwise use quantity"""
         s = _norm_symbol(symbol)
         return self._get_spot_client(account_id).create_order(
             symbol=s,
@@ -348,14 +348,14 @@ class AsterMCPTools:
         order_id: Optional[int] = None,
         orig_client_order_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """现货撤单"""
+        """Cancel a spot order"""
         s = _norm_symbol(symbol)
         return self._get_spot_client(account_id).cancel_order(
             s, order_id=order_id, orig_client_order_id=orig_client_order_id
         )
 
     def cancel_spot_all_orders(self, account_id: str, symbol: str) -> Dict[str, Any]:
-        """现货撤销某交易对全部挂单"""
+        """Cancel all open spot orders for a symbol"""
         s = _norm_symbol(symbol)
         return self._get_spot_client(account_id).cancel_all_orders(s)
 
@@ -366,7 +366,7 @@ class AsterMCPTools:
         order_id: Optional[int] = None,
         orig_client_order_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """现货查询单笔订单"""
+        """Query a single spot order"""
         s = _norm_symbol(symbol)
         return self._get_spot_client(account_id).get_order(
             s, order_id=order_id, orig_client_order_id=orig_client_order_id
@@ -377,7 +377,7 @@ class AsterMCPTools:
         account_id: str,
         symbol: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """现货当前挂单"""
+        """Spot open orders"""
         s = _norm_symbol(symbol) if symbol else None
         data = self._get_spot_client(account_id).get_open_orders(s)
         return data if isinstance(data, list) else [data]
@@ -390,7 +390,7 @@ class AsterMCPTools:
         start_time: Optional[int] = None,
         end_time: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
-        """现货历史订单"""
+        """Spot order history"""
         s = _norm_symbol(symbol)
         data = self._get_spot_client(account_id).get_all_orders(
             s, limit=limit, start_time=start_time, end_time=end_time
@@ -405,7 +405,7 @@ class AsterMCPTools:
         start_time: Optional[int] = None,
         end_time: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
-        """现货成交记录"""
+        """Spot trade history"""
         s = _norm_symbol(symbol) if symbol else None
         data = self._get_spot_client(account_id).get_user_trades(
             s, limit=limit, start_time=start_time, end_time=end_time
@@ -421,7 +421,7 @@ class AsterMCPTools:
         start_time: Optional[int] = None,
         end_time: Optional[int] = None,
     ) -> Any:
-        """现货交易流水。type: TRADE_TARGET, TRANSFER_SPOT_TO_FUTURE 等"""
+        """Spot transaction history. type: TRADE_TARGET, TRANSFER_SPOT_TO_FUTURE, etc."""
         return self._get_spot_client(account_id).get_transaction_history(
             asset=asset,
             type=type,
@@ -431,7 +431,7 @@ class AsterMCPTools:
         )
 
     def get_spot_commission_rate(self, account_id: str, symbol: str) -> Dict[str, Any]:
-        """现货 Symbol 手续费率"""
+        """Spot commission rate for a symbol"""
         s = _norm_symbol(symbol)
         return self._get_spot_client(account_id).get_commission_rate(s)
 
@@ -443,7 +443,7 @@ class AsterMCPTools:
         kind_type: str,
         client_tran_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """现货与期货账户划转。kindType: SPOT_FUTURE(现货→期货), FUTURE_SPOT(期货→现货)"""
+        """Transfer between spot and futures accounts. kindType: SPOT_FUTURE (spot->futures), FUTURE_SPOT (futures->spot)"""
         tid = client_tran_id or str(uuid.uuid4())
         return self._get_spot_client(account_id).asset_transfer(
             asset, amount, kind_type, tid

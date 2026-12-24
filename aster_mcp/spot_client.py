@@ -1,8 +1,8 @@
 """
-Aster Spot API 客户端
+Aster Spot API client
 
-用于 MCP 工具层调用 Aster 现货 API。
-参考: https://github.com/asterdex/api-docs/blob/master/aster-finance-spot-api_CN.md
+Used by the MCP tool layer to call the Aster spot API.
+Reference: https://github.com/asterdex/api-docs/blob/master/aster-finance-spot-api_CN.md
 Base URL: https://sapi.asterdex.com
 """
 
@@ -15,14 +15,14 @@ from urllib.parse import urlencode
 
 
 def _spot_base_url(futures_base: str) -> str:
-    """从期货 base_url 推导现货 base_url"""
+    """derive the spot base_url from the futures base_url"""
     if "fapi" in futures_base:
         return futures_base.replace("fapi", "sapi")
     return "https://sapi.asterdex.com"
 
 
 class AsterSpotClient:
-    """Aster Spot API 客户端"""
+    """Aster Spot API client"""
 
     def __init__(
         self,
@@ -69,7 +69,7 @@ class AsterSpotClient:
         resp.raise_for_status()
         return resp.json()
 
-    # ---------- 公开行情 ----------
+    # ---------- public market data ----------
     def ping(self) -> Dict:
         return self._request("GET", "/api/v1/ping")
 
@@ -118,14 +118,14 @@ class AsterSpotClient:
             params["symbol"] = symbol
         return self._request("GET", "/api/v1/ticker/bookTicker", params=params)
 
-    # ---------- 账户（需签名）----------
+    # ---------- account (signed) ----------
     def get_account(self, recv_window: Optional[int] = None) -> Any:
         params = {}
         if recv_window is not None:
             params["recvWindow"] = recv_window
         return self._request("GET", "/api/v1/account", signed=True, params=params)
 
-    # ---------- 订单（需签名）----------
+    # ---------- orders (signed) ----------
     def create_order(
         self,
         symbol: str,
@@ -301,7 +301,7 @@ class AsterSpotClient:
         client_tran_id: str,
         recv_window: Optional[int] = None,
     ) -> Any:
-        """kindType: FUTURE_SPOT(期货转现货), SPOT_FUTURE(现货转期货)"""
+        """kindType: FUTURE_SPOT(futures to spot), SPOT_FUTURE(spot to futures)"""
         params = {
             "asset": asset,
             "amount": amount,

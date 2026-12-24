@@ -1,8 +1,8 @@
 """
-Aster FAPI 客户端（精简实现）
+Aster FAPI client (minimal implementation)
 
-用于 MCP 工具层调用 Aster 期货 API，与 python-aster-sdk 接口兼容。
-若已安装 aster_sdk，可改为 from aster_sdk import AsterSDK 并封装。
+Used by the MCP tool layer to call the Aster futures API; interface-compatible with python-aster-sdk.
+If aster_sdk is installed, this can be replaced with from aster_sdk import AsterSDK and wrapped.
 """
 
 import hashlib
@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 
 class AsterClient:
-    """Aster FAPI 客户端（仅实现 MCP 所需接口）"""
+    """Aster FAPI client (implements only the interfaces the MCP needs)"""
 
     def __init__(
         self,
@@ -61,7 +61,7 @@ class AsterClient:
         resp.raise_for_status()
         return resp.json()
 
-    # ---------- 公开行情 ----------
+    # ---------- public market data ----------
     def ping(self) -> Dict:
         return self._request("GET", "/fapi/v1/ping")
 
@@ -126,7 +126,7 @@ class AsterClient:
             params["symbol"] = symbol
         return self._request("GET", "/fapi/v1/ticker/price", params=params)
 
-    # ---------- 账户（需签名）----------
+    # ---------- account (signed) ----------
     def get_account_balance(self, recv_window: Optional[int] = None) -> Any:
         params = {}
         if recv_window is not None:
@@ -140,14 +140,14 @@ class AsterClient:
         return self._request("GET", "/fapi/v2/account", signed=True, params=params)
 
     def get_account_v4(self, recv_window: Optional[int] = None) -> Any:
-        """账户信息 V4（更完整，含 assets、positions）"""
+        """Account information V4 (more complete, includes assets and positions)"""
         params = {}
         if recv_window is not None:
             params["recvWindow"] = recv_window
         return self._request("GET", "/fapi/v4/account", signed=True, params=params)
 
     def get_funding_info(self, symbol: Optional[str] = None, recv_window: Optional[int] = None) -> Any:
-        """查询资金费率配置"""
+        """Query funding rate configuration"""
         params = {}
         if symbol:
             params["symbol"] = symbol
@@ -164,7 +164,7 @@ class AsterClient:
         limit: int = 100,
         recv_window: Optional[int] = None,
     ) -> Any:
-        """获取账户损益资金流水。incomeType: TRANSFER, REALIZED_PNL, FUNDING_FEE, COMMISSION 等"""
+        """Get account income / PnL flow. incomeType: TRANSFER, REALIZED_PNL, FUNDING_FEE, COMMISSION, etc."""
         params = {"limit": limit}
         if symbol:
             params["symbol"] = symbol
@@ -179,7 +179,7 @@ class AsterClient:
         return self._request("GET", "/fapi/v1/income", signed=True, params=params)
 
     def get_commission_rate(self, symbol: str, recv_window: Optional[int] = None) -> Any:
-        """用户手续费率"""
+        """User commission rate"""
         params = {"symbol": symbol}
         if recv_window is not None:
             params["recvWindow"] = recv_window
@@ -190,7 +190,7 @@ class AsterClient:
         symbol: Optional[str] = None,
         recv_window: Optional[int] = None,
     ) -> Any:
-        """杠杆分层标准"""
+        """Leverage bracket"""
         params = {}
         if symbol:
             params["symbol"] = symbol
@@ -206,7 +206,7 @@ class AsterClient:
             params["recvWindow"] = recv_window
         return self._request("GET", "/fapi/v2/positionRisk", signed=True, params=params)
 
-    # ---------- 交易（需签名）----------
+    # ---------- trading (signed) ----------
     def create_order(
         self,
         symbol: str,
@@ -342,7 +342,7 @@ class AsterClient:
         return self._request("POST", "/fapi/v1/marginType", signed=True, params=params)
 
     def asset_transfer(self, asset: str, amount: float, transfer_type: int, recv_window: Optional[int] = None) -> Any:
-        """type: 1=现货→期货, 2=期货→现货"""
+        """type: 1=spot→futures, 2=futures→spot"""
         params = {"asset": asset, "amount": amount, "type": transfer_type}
         if recv_window is not None:
             params["recvWindow"] = recv_window
