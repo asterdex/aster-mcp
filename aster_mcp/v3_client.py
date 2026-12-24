@@ -1,17 +1,19 @@
 """
-Aster FAPI v3 客户端（EIP-712 密钥签名）
+Aster FAPI v3 client (EIP-712 key signature)
 
-用于对接 Aster 专业 API（aster-finance-futures-api-v3_CN），使用 EIP-712 结构化数据签名。
-鉴权参数：user（主账户钱包地址）、signer（API 钱包地址）、nonce（微秒时间戳）、signature。
+Used to talk to the Aster professional API (aster-finance-futures-api-v3_CN),
+signing with EIP-712 structured data.
+Auth parameters: user (main account wallet address), signer (API wallet address),
+nonce (microsecond timestamp), signature.
 
-参考: https://github.com/asterdex/api-docs/blob/master/aster-finance-futures-api-v3_CN.md
+Reference: https://github.com/asterdex/api-docs/blob/master/aster-finance-futures-api-v3_CN.md
 """
 
 import time
 import requests
 from typing import Any, Dict, List, Optional
 
-# EIP-712 签名依赖，可选安装
+# EIP-712 signature dependency, optional install
 try:
     from eth_account.messages import encode_typed_data
     from eth_account import Account
@@ -19,7 +21,7 @@ try:
 except ImportError:
     _HAS_ETH_ACCOUNT = False
 
-# EIP-712 域配置（与 Aster v3 文档一致）
+# EIP-712 domain configuration (matches the Aster v3 docs)
 EIP712_DOMAIN = {
     "name": "AsterSignTransaction",
     "version": "1",
@@ -29,12 +31,18 @@ EIP712_DOMAIN = {
 
 
 def _params_to_str(params: Dict[str, Any]) -> str:
-    """按 key ASCII 排序生成 param 字符串"""
-    return "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+    """Build the param string in dict insertion order.
+
+    NOT sorted on purpose: the exchange verifies the signature over the exact
+    param string it receives, in received order, so the signed string must
+    match the transmitted params byte for byte (insertion order is preserved
+    by requests for both params= and data=).
+    """
+    return "&".join(f"{k}={v}" for k, v in params.items())
 
 
 class AsterClientV3:
-    """Aster FAPI v3 客户端（EIP-712 密钥签名）"""
+    """Aster FAPI v3 client (EIP-712 key signature)"""
 
     def __init__(
         self,
@@ -45,7 +53,7 @@ class AsterClientV3:
     ) -> None:
         if not _HAS_ETH_ACCOUNT:
             raise RuntimeError(
-                "aster-mcp v3 鉴权需要 eth_account，请安装: pip install eth-account"
+                "aster-mcp v3 auth requires eth_account, install it with: pip install eth-account"
             )
         self.user = user.strip()
         self.signer = signer.strip()
@@ -68,11 +76,18 @@ class AsterClientV3:
         else:
             self._last_nonce_ms = now_ms
             self._nonce_seq = 0
-        return now_ms * 1_000_000 + self._nonce_seq
+        # FIX: nonce must be a microsecond timestamp (spec: valid within
+        # +/-60s of server time). Was now_ms * 1_000_000 (nanoseconds),
+        # which the exchange rejects as "Signature check failed".
+        return now_ms * 1_000 + self._nonce_seq
 
     def _sign_eip712(self, params: Dict[str, Any]) -> str:
-        """EIP-712 签名：params 转字符串，加入 nonce/user/signer，生成 signature"""
-        params = dict(params)
+        """EIP-712 signature: stringify params, add nonce/user/signer, produce signature
+
+        FIX: mutates `params` in place so that user/signer/nonce are actually
+        TRANSMITTED with the request (the exchange verifies the signature over
+        the received parameters, so anything signed must also be sent).
+        """
         params["nonce"] = str(self._next_nonce())
         params["user"] = self.user
         params["signer"] = self.signer
@@ -106,22 +121,33 @@ class AsterClientV3:
         url = f"{self.base_url}{endpoint}"
         params = dict(params or {})
         if signed:
-            params["timestamp"] = int(time.time() * 1000)
+            # FIX: sign directly on `params` so the auth params travel with the request
             params["signature"] = self._sign_eip712(params)
+            # Freeze the exact signed order into a list of tuples so what is
+            # transmitted is provably identical to what was signed.
+            payload: Any = list(params.items())
+        else:
+            payload = params
 
         method = method.upper()
         if method == "GET":
-            resp = self.session.get(url, params=params, timeout=30)
+            resp = self.session.get(url, params=payload, timeout=30)
         elif method in ("POST", "PUT", "DELETE"):
             resp = self.session.request(
-                method, url, data=params, timeout=30
+                method, url, data=payload, timeout=30
             )
         else:
             raise ValueError(f"Unsupported method: {method}")
-        resp.raise_for_status()
+        if resp.status_code >= 400:
+            # FIX: surface the exchange error body instead of a bare
+            # "400 Bad Request" (the body carries codes like -1000 / -5050).
+            raise RuntimeError(
+                f"Aster API {resp.status_code} on {method} {endpoint}: "
+                f"{resp.text[:500]}"
+            )
         return resp.json()
 
-    # ---------- 公开行情（v3 路径）----------
+    # ---------- public market data (v3 paths) ----------
     def ping(self) -> Dict:
         return self._request("GET", "/fapi/v3/ping")
 
@@ -192,7 +218,7 @@ class AsterClientV3:
             params["symbol"] = symbol
         return self._request("GET", "/fapi/v3/fundingInfo", params=params)
 
-    # ---------- 账户（需签名）----------
+    # ---------- account (requires signature) ----------
     def get_account_balance(self, recv_window: Optional[int] = None) -> Any:
         params = {}
         if recv_window is not None:
@@ -212,6 +238,11 @@ class AsterClientV3:
         if recv_window is not None:
             params["recvWindow"] = recv_window
         return self._request("GET", "/fapi/v3/positionRisk", signed=True, params=params)
+
+    def get_account_v4(self, recv_window: Optional[int] = None) -> Any:
+        """FIX: there is no /fapi/v4/account in the V3 API. Alias to v3 /account
+        so the get_account_v4 tool works on v3 accounts."""
+        return self.get_account_info(recv_window=recv_window)
 
     def get_income(
         self,
@@ -253,7 +284,7 @@ class AsterClientV3:
             params["recvWindow"] = recv_window
         return self._request("GET", "/fapi/v3/leverageBracket", signed=True, params=params)
 
-    # ---------- 交易（需签名）----------
+    # ---------- trading (requires signature) ----------
     def create_order(
         self,
         symbol: str,
@@ -396,7 +427,7 @@ class AsterClientV3:
         client_tran_id: str,
         recv_window: Optional[int] = None,
     ) -> Any:
-        """kindType: FUTURE_SPOT(期货转现货), SPOT_FUTURE(现货转期货)"""
+        """kindType: FUTURE_SPOT (futures to spot), SPOT_FUTURE (spot to futures)"""
         params = {
             "asset": asset,
             "amount": str(amount),
